@@ -4,7 +4,7 @@
   const App = window.AdminApp;
   const { api, attempt, toast, icon, esc, when, ago, askConfirm, openModal, closeModal } = App;
 
-  const S = { query: '', results: null, searching: false, grants: [], health: null };
+  const S = { query: '', results: null, searching: false, grants: [], health: null, deleted: [], templates: [] };
 
   // ── Push dialog (also used by the Settings tab for "send to everyone") ────
   App.pushDialog = async function pushDialog({ audience, userId, email, title = '', body = '', url = '' }) {
@@ -12,13 +12,24 @@
     openModal('<h3 id="push-t">' + icon('send', 'lg') + (everyone ? ' Message everyone' : ' Message ' + esc(email)) + '</h3>' +
       '<form id="push-form" class="stack">' +
       '<p class="muted small" id="push-audience">' + icon('loader', 'spin') + ' Checking devices…</p>' +
+      (S.templates.length ? '<label class="field"><span>Start from a saved message</span><select id="push-tpl"><option value="">—</option>' + S.templates.map((t, i) => '<option value="' + i + '">' + esc(t.name) + '</option>').join('') + '</select></label>' : '') +
       '<label class="field"><span>Title <em class="muted">(max 60)</em></span><input name="title" type="text" maxlength="60" value="' + esc(title) + '" required></label>' +
       '<label class="field"><span>Message <em class="muted">(max 200)</em></span><textarea name="body" rows="3" maxlength="200" required>' + esc(body) + '</textarea></label>' +
       '<label class="field"><span>Link <em class="muted">(optional, https only)</em></span><input name="url" type="text" value="' + esc(url) + '" placeholder="https://"></label>' +
       (everyone ? '<label class="field"><span>Type <strong>SEND</strong> to confirm a message to everyone</span><input name="confirm" type="text" autocomplete="off" spellcheck="false"></label>' : '') +
-      '<div class="actions"><button class="btn" type="button" data-action="close-modal">Cancel</button><button class="btn primary" type="submit" id="push-go" disabled>' + icon('send') + 'Send</button></div></form>', 'push-t');
+      '<div class="actions">' + (App.can('editor') ? '<button class="btn" type="button" id="push-save-tpl">Save as template…</button>' : '') + '<button class="btn" type="button" data-action="close-modal">Cancel</button><button class="btn primary" type="submit" id="push-go" disabled>' + icon('send') + 'Send</button></div></form>', 'push-t');
     const form = document.getElementById('push-form');
     const go = document.getElementById('push-go');
+    const tpl = document.getElementById('push-tpl');
+    if (tpl) tpl.addEventListener('change', () => { const t = S.templates[Number(tpl.value)]; if (!t) return; form.title.value = t.title; form.body.value = t.body; form.url.value = t.url || ''; form.dispatchEvent(new Event('input')); });
+    const saveTpl = document.getElementById('push-save-tpl');
+    if (saveTpl) saveTpl.addEventListener('click', async () => {
+      const name = (window.prompt('Template name') || '').trim();
+      if (!name) return;
+      const next = S.templates.filter((t) => t.name !== name).concat([{ name, title: form.title.value.trim(), body: form.body.value.trim(), url: form.url.value.trim() }]);
+      const r = await attempt(() => api('settings_set', { key: 'push_templates', value: next }), 'Template saved');
+      if (r) S.templates = r.value;
+    });
     let devices = 0;
     const prev = await attempt(() => api('push_preview', { audience, user_id: userId }));
     const note = document.getElementById('push-audience');
@@ -42,6 +53,12 @@
 
   // ── Data ──────────────────────────────────────────────────────────────────
   async function loadGrants() { S.grants = (await api('pro_list')).grants; }
+  async function loadDeleted() { const r = await attempt(() => api('deleted_accounts', { limit: 20 })); S.deleted = r ? r.accounts : []; }
+  async function loadTemplates() {
+    const r = await attempt(() => api('settings_get'));
+    const row = r && r.settings.find((s) => s.key === 'push_templates');
+    S.templates = row && Array.isArray(row.value) ? row.value : [];
+  }
   async function loadHealth() { S.health = await attempt(() => api('push_health')); }
 
   function healthPanel() {
@@ -87,7 +104,8 @@
       '<div class="user-actions">' + (u.override
         ? '<button class="btn sm danger" data-action="revoke">Remove grant</button>'
         : '<button class="btn sm" data-action="grant">' + icon('plus') + 'Give Pro AI models…</button>') +
-      '<button class="btn sm" data-action="push-user">' + icon('send') + 'Send push…</button></div></div>';
+      '<button class="btn sm" data-action="push-user">' + icon('send') + 'Send push…</button>' +
+      '<button class="btn sm" data-action="user-detail">' + icon('info') + 'Details…</button></div></div>';
   }
 
   function render() {
@@ -105,7 +123,42 @@
       '<button class="btn primary" type="submit"' + (S.searching ? ' disabled' : '') + '>' + (S.searching ? icon('loader', 'spin') + 'Searching…' : icon('search') + 'Search') + '</button></form>' +
       '<div style="margin-top:16px">' + results + '</div></div></section>' +
       '<section class="panel"><header><h3>' + icon('shield', 'lg') + 'Accounts with a Pro-AI grant</h3><span class="muted small">Testers, App Review demo accounts, comped users</span></header>' + grants + '</section>' +
-      healthPanel();
+      deletedPanel() + healthPanel();
+  }
+
+  function deletedPanel() {
+    const rows = S.deleted.length
+      ? '<div class="table-wrap"><table><thead><tr><th>Account id</th><th>Deleted</th><th>Logins left</th></tr></thead><tbody>' + S.deleted.map((d) =>
+        '<tr><td class="mono small">' + esc(d.id) + '</td><td>' + esc(when(d.deleted_at)) + '</td><td>' + (Number(d.identities) === 0 ? '<span class="badge ok">0 — fully released</span>' : '<span class="badge warn">' + esc(d.identities) + ' — purge did not finish</span>') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<div class="empty">No accounts have been deleted from the app yet.</div>';
+    return '<section class="panel"><header><h3>' + icon('trash', 'lg') + 'Deleted accounts</h3><span class="muted small">In-app Delete Account (scrubbed and banned; shared Split records keep the anonymous profile)</span></header>' + rows + '</section>';
+  }
+
+  async function detailDialog(userId) {
+    const r = await attempt(() => api('user_detail', { user_id: userId }));
+    if (!r) return;
+    const u = r.user;
+    const line = (k, v) => '<div class="small"><span class="muted">' + esc(k) + ':</span> ' + v + '</div>';
+    const subs = (u.subscriptions || []).map((s) => esc(s.status) + ' · ' + esc((s.product_id || '').split('.').pop()) + ' · ' + esc(s.environment || '') + ' · expires ' + esc(when(s.expires_at))).join('<br>') || 'none';
+    const usage = (u.ai_usage || []).map((a) => esc(a.feature) + ' ' + esc(a.period_start) + ': <strong>' + esc(a.used) + '</strong>').join('<br>') || 'none this month';
+    const devices = (u.devices || []).map((d) => esc(d.platform || 'ios') + ' · ' + esc(d.environment || '?') + ' · ' + esc(ago(d.updated_at))).join('<br>') || 'none';
+    openModal('<h3 id="ud-t">' + icon('user', 'lg') + esc(u.email || u.id) + '</h3><div class="stack">' +
+      (u.deleted ? '<p><span class="badge err">Deleted ' + esc(when(u.deleted_at)) + '</span> Logins left: ' + esc(u.identities) + '</p>' : '') +
+      line('Account id', '<span class="mono">' + esc(u.id) + '</span>') +
+      line('Signed up', esc(u.provider || 'email') + ' · ' + esc(when(u.created_at))) +
+      line('Last sign-in', esc(u.last_sign_in_at ? when(u.last_sign_in_at) : 'never')) +
+      line('Profile', u.profile ? esc(u.profile.display_name || '') + ' @' + esc(u.profile.username || '') : 'none') +
+      line('App Store subscriptions', subs) +
+      line('Pro grant', u.pro_grant ? esc(u.pro_grant.note || '') + ' · ' + (u.pro_grant.expires_at ? 'until ' + esc(when(u.pro_grant.expires_at)) : 'no expiry') : 'none') +
+      line('Push devices', devices) +
+      line('Server AI usage', usage) +
+      '<p class="muted small">Money data stays on the phone and is never visible here.</p>' +
+      '<div class="actions">' + (App.can('support') && (u.ai_usage || []).length ? '<button class="btn" type="button" id="ud-reset">Reset this month\'s AI usage</button>' : '') +
+      '<button class="btn primary" type="button" data-action="close-modal">Close</button></div></div>', 'ud-t', true);
+    const reset = document.getElementById('ud-reset');
+    if (reset) reset.addEventListener('click', async () => {
+      if (await attempt(() => api('ai_usage_reset', { user_id: u.id }), 'AI usage reset')) { closeModal(); detailDialog(u.id); }
+    });
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -140,6 +193,7 @@
     if (a === 'revoke') return revoke(card.dataset.id, card.dataset.email);
     if (a === 'revoke-row') return revoke(row.dataset.id, row.children[0].textContent);
     if (a === 'push-user') return App.pushDialog({ audience: 'user', userId: card.dataset.id, email: card.dataset.email });
+    if (a === 'user-detail') return detailDialog(card.dataset.id);
   }
 
   function submit(ev) {
@@ -148,7 +202,7 @@
 
   App.register('users', {
     title: 'Users',
-    async load() { await Promise.all([loadGrants(), loadHealth()]); },
+    async load() { await Promise.all([loadGrants(), loadHealth(), loadDeleted(), loadTemplates()]); },
     render, click, submit,
     reset() { S.results = null; S.grants = []; S.query = ''; S.health = null; },
   });

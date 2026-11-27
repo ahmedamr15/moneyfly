@@ -250,6 +250,9 @@
   App.fmt = fmt; App.ms = ms; App.ago = ago; App.dur = dur; App.when = when;
   App.openModal = openModal; App.closeModal = closeModal; App.askConfirm = askConfirm; App.ApiError = ApiError;
   App.signOut = signOut;
+  // UI hint only — the server re-checks the role on every call.
+  const RANK = ['viewer', 'support', 'editor', 'owner'];
+  App.can = (needed) => RANK.indexOf(App.role || 'viewer') >= RANK.indexOf(needed);
 
   function skeleton() {
     return '<div class="skeleton" style="height:56px;width:260px"></div><div class="skeleton" style="height:240px"></div><div class="skeleton" style="height:240px"></div>';
@@ -308,7 +311,7 @@
   function renderShell() {
     $app.innerHTML = '<header class="topbar"><div class="brand"><img src="../assets/icon.png" alt="">MoneyFly <small>Admin</small></div>' +
       '<nav class="tabs" aria-label="Sections">' + App.order.map((id) => '<button class="tab" data-action="nav" data-view="' + id + '">' + esc(App.views[id].title) + '</button>').join('') + '</nav>' +
-      '<div class="who"><span class="email">' + esc(App.email) + '</span><button class="btn sm ghost" data-action="signout">' + icon('logout') + '<span class="hide-sm">Sign out</span></button></div></header>' +
+      '<div class="who"><span class="email">' + esc(App.email) + '</span> <span class="badge info">' + esc(App.role || '') + '</span><button class="btn sm ghost" data-action="signout">' + icon('logout') + '<span class="hide-sm">Sign out</span></button></div></header>' +
       '<main id="main"></main>';
   }
 
@@ -319,6 +322,7 @@
     try {
       const who = await api('whoami');
       App.email = who.email;
+      App.role = who.role || 'viewer';
     } catch (e) {
       if (e.code === 'mfa_required') { await renderMfa(); return; }
       if (e.code === 'not_admin') { await sb.auth.signOut(); renderLogin('This account is not an administrator.'); return; }

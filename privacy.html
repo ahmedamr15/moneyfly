@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Policy — MoneyFly</title>
-  <meta name="description" content="How MoneyFly collects, uses and protects your data. On-device first: your financial data stays on your iPhone." />
+  <meta name="description" content="How MoneyFly collects, uses and protects your data. On-device first: your financial data stays on your iPhone, with an optional end-to-end encrypted cloud backup." />
   <meta name="theme-color" content="#070A14" />
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="apple-touch-icon" href="assets/icon.png" />
@@ -66,16 +66,22 @@
       <p>MoneyFly ("we", "our", or "the app") is a personal finance manager for iOS. We built it on-device first, which means your financial life is designed to stay on your iPhone. This policy explains what we collect, how we use it, and the choices and rights you have.</p>
 
       <div class="callout">
-        <p id="summary"><strong>The short version.</strong> Your accounts, transactions, budgets, goals and balances are stored on your device. We don't ask for your bank login, we don't sell your data, and we never use your finances for advertising. A few features use the cloud, and only when you use them: Split Wisely (shared expenses), reading bank SMS with AI, scanning receipts, voice entry, and AI chat. For those, the specific text, image or summary involved is sent to our server and to the AI providers listed in section 4. An account is optional — without one, none of that is sent.</p>
+        <p id="summary"><strong>The short version.</strong> Your accounts, transactions, budgets, goals and balances are stored on your device. If you choose to turn on cloud backup, an end-to-end encrypted copy is also stored on our server, and we cannot read it. We don't ask for your bank login, we don't sell your data, and we never use your finances for advertising. A few features use the cloud, and only when you use them: Split Wisely (shared expenses), reading bank SMS with AI, scanning receipts, voice entry, and AI chat. For those, the specific text, image or summary involved is sent to our server and to the AI providers listed in section 4. An account is optional — without one, none of that is sent.</p>
       </div>
 
       <h2 id="collect">1. Data we collect</h2>
       <h3>Stored locally on your device only</h3>
       <ul>
         <li>Financial transactions, accounts, credit cards, budgets, goals, savings, gold holdings and Zakat data you enter or import</li>
-        <li>Your ledger itself. It is not synced anywhere automatically — use <strong>Settings → Back up &amp; restore</strong> to export a copy to Files or iCloud Drive</li>
+        <li>Your ledger itself, in readable form. It is not synced anywhere — use <strong>Settings → Back up &amp; restore</strong> to export a copy to Files or iCloud Drive. If you turn on the optional <strong>cloud backup</strong> (MoneyFly Pro), see "Encrypted cloud backup" below.</li>
         <li>App preferences and settings</li>
         <li>Subscription status, cached locally to unlock Pro features</li>
+      </ul>
+      <h3 id="cloud-backup">Encrypted cloud backup (optional)</h3>
+      <ul>
+        <li>If you turn on cloud backup, a copy of your MoneyFly data (accounts, transactions, budgets, goals, debts, friends, Gam'eya circles and your app preferences) is stored on our server (Supabase, EU) in a private folder that only your signed-in account can reach.</li>
+        <li>It is <strong>end-to-end encrypted</strong>: the copy is encrypted on your iPhone (AES-256-GCM) with a key made from a backup passphrase that only you know. We never receive the passphrase or the key, so we cannot read your backup, and nobody can recover it if you forget the passphrase.</li>
+        <li>We keep your newest backup and up to five older copies. Turning cloud backup off lets you delete the cloud copy, and deleting your account deletes all of your cloud backups. Receipt photos are not included.</li>
       </ul>
       <h3>Sent to our server and AI providers when you use these features</h3>
       <ul>
@@ -121,13 +127,13 @@
       <p>When you purchase a MoneyFly Pro subscription, Apple processes the payment. We record your subscription status (active or expired), linked to an anonymous transaction identifier, solely to verify your entitlement to Pro features. We do not store payment card details. See our <a href="terms.html">Terms of Use</a> for the full subscription terms.</p>
 
       <h2 id="retention">6. Data retention &amp; deletion</h2>
-      <p>All local data is removed when you delete the app from your device, and cannot be recovered unless you exported a backup first. If you created a Split Wisely account, you can delete it at any time directly in the app via <strong>Settings → Delete Account</strong>. This signs you out, deactivates your login and anonymizes your profile so your name no longer appears to other members.</p>
+      <p>All local data is removed when you delete the app from your device, and cannot be recovered unless you exported a backup first. If you created a Split Wisely account, you can delete it at any time directly in the app via <strong>Settings → Delete Account</strong>. This signs you out, deactivates your login, anonymizes your profile so your name no longer appears to other members, and deletes your encrypted cloud backups.</p>
       <div class="callout warn">
         <p>Shared group records you contributed to are retained in an anonymized form (shown as "Deleted user") so that other members' settlement history remains accurate. You may also request deletion by emailing us — we will action verified requests within 30 days. See the <a href="delete-account.html">account deletion page</a> for step-by-step instructions.</p>
       </div>
 
       <h2 id="rights">7. Your rights</h2>
-      <p>Depending on where you live, you may have the right to access, correct, export or delete your personal data, and to object to or restrict certain processing. Because your ledger stays on your device, you already control it directly, and you can export it at any time from Settings → Back up &amp; restore. For data held for Split Wisely, contact us using the details below and we will help you exercise these rights.</p>
+      <p>Depending on where you live, you may have the right to access, correct, export or delete your personal data, and to object to or restrict certain processing. Because your ledger stays on your device (and any cloud backup is encrypted with a passphrase only you know), you already control it directly, and you can export it at any time from Settings → Back up &amp; restore. For data held for Split Wisely, contact us using the details below and we will help you exercise these rights.</p>
 
       <h2 id="children">8. Children's privacy</h2>
       <p>MoneyFly is not directed at children under 13, and we do not knowingly collect data from children. If you believe a child has provided us data, please contact us so we can remove it.</p>

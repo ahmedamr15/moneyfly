@@ -10,7 +10,7 @@
     ['maxSplitsPerMonth', 'Bill splits per month'], ['maxOwnedSplitGroups', 'Split Wisely groups owned'], ['maxSMSPerMonth', 'SMS captures per month'],
     ['maxReceiptScansPerMonth', 'Receipt scans per month'], ['maxAIChatSessionsPerMonth', 'AI chats per month'],
   ];
-  const QUOTA_LABELS = { 'sms-parse': 'SMS parsing', 'receipt-scan': 'Receipt scans', 'ai-chat': 'AI chat messages' };
+  const QUOTA_LABELS = { 'sms-parse': 'SMS parsing', 'receipt-scan': 'Receipt scans', 'ai-chat': 'AI chat messages', 'ai-insights': 'AI insights' };
   const FLAGS = [['aiChat', 'AI chat ("Discuss with AI")'], ['receiptScan', 'Receipt scanning'], ['voiceInput', 'Voice input']];
 
   const S = { settings: {}, saving: {} };
@@ -53,6 +53,7 @@
     return '<section class="panel"><header><h3>App status</h3>' + stamp('app_status') + '</header><form class="body stack" data-setting="app_status">' +
       '<p class="muted small">Needs the app update that reads remote settings.</p>' +
       '<label class="field"><span>Minimum app version <em class="muted">(older versions are asked to update; leave empty for none)</em></span><input name="min_version" type="text" value="' + esc(s.min_version || '') + '" placeholder="e.g. 2.1" spellcheck="false" autocomplete="off"></label>' +
+      '<label class="field"><span>App Store link for the update notice <em class="muted">(optional, https://apps.apple.com/…)</em></span><input name="store_url" type="text" value="' + esc(s.store_url || '') + '" placeholder="https://apps.apple.com/app/id…" spellcheck="false" autocomplete="off"></label>' +
       '<label class="switch-label"><span class="switch"><input type="checkbox" name="maint"' + (m.enabled ? ' checked' : '') + '><span class="track"></span></span><span>Show a maintenance message to everyone</span></label>' +
       '<label class="field"><span>Maintenance message</span><input name="message" type="text" maxlength="300" value="' + esc(m.message || '') + '" placeholder="We are doing some maintenance — back soon."></label>' +
       '<div>' + saveBtn('app_status') + '</div></form></section>';
@@ -79,9 +80,23 @@
       '<div>' + saveBtn('feature_flags') + '</div></form></section>';
   }
 
+  const ICON_EXAMPLE = '{\n  "sections": [\n    {\n      "id": "fitness", "title": "Sports & fitness", "title_ar": "رياضة",\n      "symbols": [{ "name": "figure.archery", "keywords": ["archery", "رماية"] }],\n      "emoji": [{ "char": "🏹", "keywords": ["archery"] }]\n    }\n  ]\n}';
+
+  function iconsPanel() {
+    const v = get('icon_library', { version: 1, sections: [] });
+    const count = (v.sections || []).reduce((n, s) => n + (s.symbols || []).length + (s.emoji || []).length, 0);
+    return '<section class="panel"><header><h3>Category icons</h3>' + stamp('icon_library') + '</header><form class="body stack" data-setting="icon_library">' +
+      '<p class="muted small">Extra icons for the category icon picker, added on top of the ones built into the app (needs the app update that includes the icon library). ' +
+      'Use an existing section id (food, transport, shopping, money, home, health, fitness, personal, fun, family, pets, education, travel, work, tech, giving, official, general) to add to it, or a new id for a new section. ' +
+      'Symbol names must be SF Symbols; ones a phone can\'t draw are skipped on that phone. Currently <strong>' + count + '</strong> extra icon' + (count === 1 ? '' : 's') + '.</p>' +
+      '<label class="field"><span>Extra icons (JSON)</span><textarea name="json" rows="12" spellcheck="false" class="mono" placeholder="' + esc(ICON_EXAMPLE) + '">' + esc((v.sections || []).length ? JSON.stringify({ sections: v.sections }, null, 2) : '') + '</textarea></label>' +
+      '<div>' + saveBtn('icon_library') + '</div></form></section>';
+  }
+
   function render() {
     return '<div class="page-head"><div><h2>Settings</h2><p>Remote settings for the iPhone app and the server-side safety limits. Everything here is recorded in the audit trail.</p></div></div>' +
-      quotasPanel() + limitsPanel() + announcementPanel() + statusPanel() + flagsPanel();
+      '<p class="muted small">' + icon('info') + ' Free/Pro limits and feature switches moved to the <strong>Plans</strong> tab.</p>' +
+      quotasPanel() + announcementPanel() + statusPanel() + iconsPanel();
   }
 
   // ── Reading each form into the value the server expects ───────────────────
@@ -94,9 +109,15 @@
       f.querySelectorAll('tr[data-feature]').forEach((tr) => { features[tr.dataset.feature] = { period: tr.querySelector('[name=period]').value, free: orNull(tr.querySelector('[name=free]').value.trim()), pro: orNull(tr.querySelector('[name=pro]').value.trim()) }; });
       return { enabled: f.elements.enabled.checked, features };
     },
-    app_status(f) { return { min_version: val(f, 'min_version'), maintenance: { enabled: f.elements.maint.checked, message: val(f, 'message') } }; },
+    app_status(f) { return { min_version: val(f, 'min_version'), store_url: val(f, 'store_url'), maintenance: { enabled: f.elements.maint.checked, message: val(f, 'message') } }; },
     announcement(f) { return { enabled: f.elements.enabled.checked, title: val(f, 'title'), body: val(f, 'body'), url: val(f, 'url'), expires_at: f.elements.expires.value ? new Date(f.elements.expires.value).toISOString() : null }; },
     feature_flags(f) { const o = {}; for (const [k] of FLAGS) o[k] = f.elements[k].checked; return o; },
+    icon_library(f) {
+      const raw = val(f, 'json');
+      const parsed = raw ? JSON.parse(raw) : { sections: [] };
+      // Bump the version on every save so the change is easy to spot in the audit trail.
+      return { version: (Number(get('icon_library', {}).version) || 0) + 1, sections: parsed.sections || [] };
+    },
   };
 
   async function submit(ev) {
@@ -105,7 +126,7 @@
     if (!key) return;
     ev.preventDefault();
     let value;
-    try { value = READERS[key](form); } catch { toast('Could not read the form.', 'err'); return; }
+    try { value = READERS[key](form); } catch { toast(key === 'icon_library' ? 'That is not valid JSON.' : 'Could not read the form.', 'err'); return; }
     if (key === 'free_limits' && Object.values(value).some((n) => !Number.isInteger(n) || n < 0)) { toast('Limits must be whole numbers, 0 or more.', 'err'); return; }
     S.saving[key] = true; App.render();
     const r = await attempt(() => api('settings_set', { key, value }), 'Saved');
